@@ -1,0 +1,81 @@
+{
+  "name": "@veverse-play/sdk",
+  "description": "Build, preview and publish multiplayer browser games for VeVerse Play",
+  "version": "0.4.0",
+  "type": "module",
+  "license": "MIT",
+  "homepage": "https://play.veverse.com/guide",
+  "bugs": {
+    "url": "https://github.com/VeVerse-Metaverse/veverse-play/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/VeVerse-Metaverse/veverse-play.git"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22.20.0"
+  },
+  "keywords": [
+    "veverse",
+    "multiplayer",
+    "html5",
+    "game",
+    "sdk",
+    "realtime",
+    "agent-skills"
+  ],
+  "files": [
+    "LICENSE",
+    "README.md",
+    "GAME-PAGES.md",
+    "llms.txt",
+    "cli/build.mjs",
+    "cli/bundle.mjs",
+    "cli/publish.mjs",
+    "examples/orbit.html",
+    "examples/relay.html",
+    "examples/page.json",
+    "preview.mjs",
+    "preview/index.html",
+    "preview/seats.js",
+    "protocol/README.md",
+    "sdk/bridge.js",
+    "sdk/veverse.js",
+    "sdk/veverse.d.ts",
+    "sdk/media.js",
+    "sdk/media.d.ts",
+    "sdk/visibility.js",
+    "sdk/visibility.d.ts",
+    "skills/veverse-play/SKILL.md",
+    "test/contract.test.mjs"
+  ],
+  "scripts": {
+    "test": "node --test test/contract.test.mjs",
+    "start": "node preview.mjs"
+  },
+  "types": "./sdk/veverse.d.ts",
+  "exports": {
+    ".": {
+      "types": "./sdk/veverse.d.ts",
+      "default": "./sdk/veverse.js"
+    },
+    "./bundle": "./cli/bundle.mjs",
+    "./media": {
+      "types": "./sdk/media.d.ts",
+      "default": "./sdk/media.js"
+    },
+    "./visibility": {
+      "types": "./sdk/visibility.d.ts",
+      "default": "./sdk/visibility.js"
+    },
+    "./build": "./cli/build.mjs",
+    "./publish": "./cli/publish.mjs",
+    "./preview": "./preview.mjs",
+    "./examples/orbit.html": "./examples/orbit.html",
+    "./examples/relay.html": "./examples/relay.html",
+    "./package.json": "./package.json"
+  }
+}

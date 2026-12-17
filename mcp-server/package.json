@@ -1,0 +1,47 @@
+{
+  "name": "@veverse-play/mcp-server",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Build, preview, validate and publish multiplayer browser games with the local VeVerse Play MCP server.",
+  "license": "MIT",
+  "mcpName": "com.veverse.play/veverse-play",
+  "engines": {
+    "node": ">=22.20.0"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "mcp-server",
+    "veverse-play",
+    "multiplayer",
+    "games"
+  ],
+  "homepage": "https://play.veverse.com/guide",
+  "bin": {
+    "veverse-play-mcp": "./index.mjs"
+  },
+  "files": [
+    "index.mjs",
+    "lib/*.mjs",
+    "vendor",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "sync": "node sync.mjs",
+    "test": "node --test test/*.mjs",
+    "start": "node index.mjs"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "zod": "4.6.7"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/VeVerse-Metaverse/veverse-play.git",
+    "directory": "mcp-server"
+  }
+}

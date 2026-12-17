@@ -1,0 +1,19 @@
+{
+  "genre": "Arcade",
+  "tags": [
+    "Space",
+    "Quick play"
+  ],
+  "description": "Steer your ship toward the next star.",
+  "about": "Beat your best time or race a friend.",
+  "controls": "Use the arrow keys or drag to steer.",
+  "creator": "Studio North",
+  "creatorBio": "Small games for groups of friends.",
+  "cover": "cover.jpg",
+  "screenshots": [
+    "shot1.jpg",
+    "shot2.jpg"
+  ],
+  "trailer": "trailer.mp4",
+  "note": "Added touch steering and new ship colors."
+}

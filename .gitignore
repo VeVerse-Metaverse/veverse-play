@@ -1,0 +1,8 @@
+node_modules/
+.env*
+*.key
+*.pem
+.veverse-play/
+.DS_Store
+*.zip
+coverage/

@@ -1,0 +1,18 @@
+<!doctype html><html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VeVerse Play · Local preview</title>
+<style>
+body{margin:auto;padding:1.5em;max-width:1440px;background:#0b0c11;color:#f5f6fa;font:16px system-ui}
+header{display:flex;gap:12px;align-items:center;flex-wrap:wrap}h1{font-size:1.3em;margin-right:auto}
+button,select{padding:.65em 1em;border:0;background:#bfff45;color:#121510;border-radius:10px;font:inherit}
+select{background:#2b3040;color:white}main{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,480px),1fr))}
+iframe{background:#181b25;border:1px solid #30354a;border-radius:16px;width:100%;height:min(65vh,560px);min-height:360px;box-sizing:border-box}
+p{color:#b6bbca}output{color:#bfff45}
+</style>
+<header><h1>VeVerse Play / Local preview</h1>
+<label>Seats <select><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+<button>New round</button></header>
+<p>Each panel is a player. Seat 1 hosts. Click a game for keyboard focus. <output></output></p>
+<main></main>
+<script type="module" src="/seats.js"></script></html>
