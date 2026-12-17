@@ -1,0 +1,45 @@
+name: Deploy to VeVerse Play
+'on':
+  workflow_dispatch:
+    inputs:
+      expected_version:
+        description: Current game version to replace, without the v
+        required: true
+        type: string
+      terms:
+        description: I have rights to publish this build and accept https://play.veverse.com/terms including release, liability limits and indemnity. Type 2026-12-17 to agree.
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: veverse-play-deploy
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: >-
+      github.event.repository.fork == false &&
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+      github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: veverse-play
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22.x'
+          package-manager-cache: false
+      - name: Update the existing game
+        uses: VeVerse-Metaverse/veverse-play@deploy-v1
+        with:
+          game-id: ${{ secrets.VEVERSE_PLAY_GAME_ID }}
+          owner-key: ${{ secrets.VEVERSE_PLAY_OWNER_KEY }}
+          path: dist
+          expected-version: ${{ inputs.expected_version }}
+          terms: ${{ inputs.terms }}

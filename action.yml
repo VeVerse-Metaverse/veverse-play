@@ -1,0 +1,49 @@
+name: Deploy to VeVerse Play
+description: Update a single existing multiplayer game while keeping its URL and visibility.
+author: VeVerse Play
+branding:
+  icon: upload-cloud
+  color: green
+inputs:
+  game-id:
+    description: The 32-character ID from the existing game page, never a room invite.
+    required: true
+  owner-key:
+    description: The game owner key supplied through a GitHub Actions secret.
+    required: true
+  path:
+    description: Relative path to a single HTML file or a clean directory with index.html.
+    required: true
+  terms:
+    description: Explicit approval of the VeVerse Play Terms of Use, version 2026-12-17.
+    required: true
+  expected-version:
+    description: Existing positive game version. Required on manual runs. Optional on protected pushes.
+    required: false
+    default: ''
+  allow-push:
+    description: Set to true only for approved updates from a protected default branch.
+    required: false
+    default: 'false'
+outputs:
+  version:
+    description: Confirmed new game version.
+    value: ${{ steps.deploy.outputs.version }}
+runs:
+  using: composite
+  steps:
+    - name: Upload the reviewed build and update its existing game
+      id: deploy
+      shell: bash
+      env:
+        BASH_ENV: /dev/null
+        NODE_OPTIONS: ''
+        NODE_PATH: ''
+        NODE_DEBUG: ''
+        VV_GAME_ID: ${{ inputs.game-id }}
+        VV_OWNER_KEY: ${{ inputs.owner-key }}
+        VV_BUILD_PATH: ${{ inputs.path }}
+        VV_TERMS: ${{ inputs.terms }}
+        VV_EXPECTED_VERSION: ${{ inputs.expected-version }}
+        VV_ALLOW_PUSH: ${{ inputs.allow-push }}
+      run: node "$GITHUB_ACTION_PATH/github-action/deploy.mjs"

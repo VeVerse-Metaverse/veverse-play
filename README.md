@@ -17,6 +17,14 @@ npx -y @veverse-play/mcp-server --project /absolute/path/to/clean-game
 
 The local MCP command starts a stdio server. Configure it in your MCP client with a dedicated game directory. Owner keys stay outside the game, code repository and prompt. See [local MCP](https://github.com/VeVerse-Metaverse/veverse-play/tree/main/mcp-server) for the configuration and approval flow.
 
+## Deploy from GitHub
+
+[Deploy an existing game](github-action/README.md) from a game repository. Start with a manual release using a reviewed HTML file or build folder. The optional push workflow only accepts the protected default branch with explicit opt-in. Put the owner key in the game's GitHub environment secrets.
+
+## Credits and standings
+
+Choose an optional public name or studio at publication, or use Add credits on a game page you own. [Weekly and all-time boards](https://play.veverse.com/leaderboards) count public activity. Player participation and linking a public game to a developer account are both opt-in. Read [the public API schema](openapi.json) to query these boards.
+
 ## Try it in two minutes
 
 Use Node.js 22.20 or newer. Start from an empty folder and run
