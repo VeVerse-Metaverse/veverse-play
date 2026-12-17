@@ -2,7 +2,7 @@
 
 **Build with AI. Play together.**
 
-Build a browser game, run it in up to four seats locally and send friends a link to play together. VeVerse hosts the lobby, realtime relay, invite links and versioned game builds.
+Build a multiplayer browser game and publish it to [Games](https://play.veverse.com/games) so new players can discover it. Share your public game page widely. To race together, you and your friends open the same private room invite.
 
 [Developer guide](https://play.veverse.com/guide) · [Game directory](https://play.veverse.com/games) · [Protocol](protocol/README.md) · [Agent instructions](skills/veverse-play/SKILL.md)
 
@@ -19,11 +19,11 @@ The local MCP command starts a stdio server. Configure it in your MCP client wit
 
 ## Deploy from GitHub
 
-[Deploy an existing game](github-action/README.md) from a game repository. Start with a manual release using a reviewed HTML file or build folder. The optional push workflow only accepts the protected default branch with explicit opt-in. Put the owner key in the game's GitHub environment secrets.
+[Update your game from a GitHub repository](https://github.com/VeVerse-Metaverse/veverse-play/tree/deploy-v1/github-action). Start with a manual release of a reviewed HTML file or build folder. You can opt in to releases on a protected default branch. Store the game ID and owner key in GitHub environment secrets.
 
 ## Credits and standings
 
-Choose an optional public name or studio at publication, or use Add credits on a game page you own. [Weekly and all-time boards](https://play.veverse.com/leaderboards) count public activity. Player participation and linking a public game to a developer account are both opt-in. Read [the public API schema](openapi.json) to query these boards.
+Choose an optional public name or studio, or use Add credits on a game page you own. [Weekly and all-time boards](https://play.veverse.com/leaderboards) rank activity in public games. Opt in to share multiplayer participation or link a game you own to your developer account.
 
 ## Try it in two minutes
 
@@ -77,27 +77,28 @@ Play injects the bridge before your scripts. Put this into an HTML file to show 
 
 See [Pass the spark](examples/relay.html) for turns and [Orbit Dash](examples/orbit.html) for realtime motion. The [TypeScript definitions](sdk/veverse.d.ts) describe both the hosted Play interface and the smaller Connect interface. The [ES module](sdk/veverse.js) is optional. The [bridge](sdk/bridge.js) is for hosts only.
 
-## Publish
+## Publish a new game and invite friends
 
-**New releases are public by default.** Review the [terms](https://play.veverse.com/terms) and check the files and rights before publishing. For an authorized unlisted test followed by an edit, run these commands separately. Replace GAME_ID with the game ID from the first receipt.
-
-```sh
-npx @veverse-play/cli publish game.html "My Game" --unlisted
-npx @veverse-play/cli update GAME_ID game.html
-npx @veverse-play/cli make-public GAME_ID
-```
-
-The final command is optional. Use it only when the owner wants to list the game. The npm CLI requires either `--public` or `--unlisted` for automated creation with a terms flag. From the SDK archive the equivalent first command is
+Review the build, make sure you can share its code and assets, and read the [Terms of Use](https://play.veverse.com/terms). Once the creator explicitly approves this public release, run the command below and confirm the prompt. If you already have a game ID, [update that game](#update-the-same-game) instead.
 
 ```sh
-node cli/publish.mjs examples/relay.html "Pass the spark" --unlisted
+npx @veverse-play/cli publish game.html "Sky Duel" --public
 ```
 
-Anyone with the link can see the game source. An unlisted game lasts up to seven days. Omit `--unlisted` to put a game in the public directory with no scheduled expiry. Share the invite for a specific room or the game URL so people can create their own rooms.
+The receipt contains two links. Keep the full receipt private.
+
+* **Reach new players.** Share the `game` link (`/g/GAME_ID`) on your website or social channels. The public game page appears in [Games](https://play.veverse.com/games), keeps its URL across updates and has no scheduled expiration. Visitors can start their own rooms.
+* **Race together.** Open the `invite` link (`/r/ROOM_ID`) and send that same link privately to up to three friends. You can also use **Copy invite** inside the room. Wait for everyone to join before the host starts. Opening separate rooms puts friends in different races. After the invite expires, create a fresh room from the game page.
+
+**Optional private test.** For an approved friends-only test, use `--unlisted` in place of `--public`. The game stays out of discovery and expires after seven days. Anyone with its link can inspect the source. When the owner approves a public launch, run `npx @veverse-play/cli make-public GAME_ID` to keep that exact game and URL.
 
 Upload a single HTML file up to 25 MiB, a ZIP or a clean build folder. ZIP and expanded limits are each 250 MiB. Include a root index.html and at most 256 files. Use relative asset URLs. See [llms.txt](llms.txt) for allowed formats and HTTP endpoints.
 
-Keep the owner key in `~/.veverse-play/GAME_ID.key` private. Back it up separately. The game ID is the last part of the game URL. Use the same computer or securely restore the key before editing.
+## Update the same game
+
+Use `npx @veverse-play/cli update GAME_ID game.html` for a revised build. For new screenshots, a cover or a trailer, use [the media command](GAME-PAGES.md) on the same ID. Running `publish` again creates a separate game.
+
+Keep the owner key in `~/.veverse-play/GAME_ID.key` private. Back it up separately. The game ID is the last part of the game URL. Use the same computer or securely restore the key before editing. If using the SDK archive, choose the command for the action you authorized.
 
 ```sh
 node cli/publish.mjs update GAME_ID ./dist

@@ -14,15 +14,22 @@ Open [the preview](http://127.0.0.1:4173) and choose one to four players. Use `-
 
 Validation checks file paths, sizes, ZIP integrity and the UTF-8 entry page without uploading. It accepts an HTML file, ZIP or clean build directory. Keep private files, owner keys, source maps and media manifests out of the build. Review gameplay and content before sharing.
 
-## Publish and manage
+## Publish a new game
 
-Read the [terms](https://play.veverse.com/terms). Confirm the rights, visibility and exact build before uploading. New games are public by default. For an authorized seven-day test use
+Review the [Terms of Use](https://play.veverse.com/terms), rights and exact build. After the creator approves public release, run this command and confirm the prompt. For a game that already has an ID, skip to [Manage an existing game](#manage-an-existing-game).
 
 ```sh
-npx @veverse-play/cli publish game.html "My game" --unlisted
+npx @veverse-play/cli publish game.html "Orbit Dash" --public
 ```
 
-Anyone with the link can inspect the source. The publisher saves the owner key privately under `~/.veverse-play/GAME_ID.key`. Back it up separately. Never paste a key into prompts, links, game code, manifests or source control. Use the game ID at the end of the game URL to manage that game.
+* **Share the public game page.** The receipt’s `game` URL (`/g/GAME_ID`) appears in [Games](https://play.veverse.com/games). Post it to reach new players. The URL stays the same through updates and the page has no scheduled expiry.
+* **Race together.** Open the receipt’s private `invite` URL (`/r/ROOM_ID`) and send that exact link to your friends. Everyone joins the same lobby. Wait for the group before starting. After the invite expires, open a new room from the game page and use **Copy invite**.
+
+For an optional approved friends-only test, replace `--public` with `--unlisted`. The game stays out of discovery for its seven-day lifetime. Anyone with the link can inspect its source. Keep both links private. If you later approve a public release, use `make-public` on the existing ID.
+
+## Manage an existing game
+
+The publisher saves the owner key privately under `~/.veverse-play/GAME_ID.key`. Back it up separately. Keep keys, private invites and full receipts out of public posts, prompts, game code, manifests and source control. Use the game ID at the end of the game page URL to manage that game.
 
 | Action | Command |
 | --- | --- |
