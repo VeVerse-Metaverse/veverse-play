@@ -2,7 +2,7 @@
 
 **Build with AI. Play together.**
 
-Build a multiplayer browser game and publish it to [Games](https://play.veverse.com/games) so new players can discover it. Share your public game page widely. To race together, you and your friends open the same private room invite.
+Listed games open a shared world at /w/GAME_ID by default. Anyone can use that public address. Keep the invitation URL /r/ROOM_ID for a private group. Unlisted games use private rooms.
 
 [Developer guide](https://play.veverse.com/guide) · [Game directory](https://play.veverse.com/games) · [Protocol](protocol/README.md) · [Agent instructions](skills/veverse-play/SKILL.md)
 
@@ -58,6 +58,47 @@ node preview.mjs examples/orbit.html
 
 Copy either example into your own HTML file. Run `node preview.mjs game.html` to test it. Use trusted, self-contained HTML in this local harness. Each seat runs in a sandboxed frame. The preview keeps saves in memory across rounds, resets them on reload and does not simulate network timing, host migration or service rate limits.
 
+## Shared worlds and private rooms
+
+Players can meet strangers, invite a group, or start alone. Choose the link that matches the audience.
+
+| Link | Who uses it | What happens |
+| --- | --- | --- |
+| `/g/GAME_ID` | Visitors | Read the page, see the gallery and choose how to play. |
+| `/w/GAME_ID` | Public, listed games only | The host finds a shared session. The URL contains the game ID and no seat token. |
+| `/r/ROOM_ID` | Invited friends | Anyone with this private link may try to join that room. Existing invitations keep their expiry. |
+| Dedicated solo | One player | Create a solo room, keep its link private and join in the browser. The game starts on entry and admits no more players. |
+
+Shared matchmaking can place people in different sessions. For a particular group send the same private invite. A standard shared lobby starts when two players join. Emberwake starts with one player and supports joining mid-flight.
+
+### Host a live round
+
+`vv.party.world` remains the game ID. `sharedWorld` identifies public matchmaking and `solo` marks a dedicated solo room. A single occupied seat can be waiting for company. Use `practice` for the current practice state. Watch every `onParty` snapshot for joins, leaves and host changes. Ignore released slots with `player.free === true`, discard their old state and key your entities by player ID. A returning host or new player must rebuild the scene from the latest checkpoint and current roster. Treat all values as untrusted.
+
+To allow live joins in a public world, the current host includes `open: true` in each complete checkpoint. The latest shared object replaces the previous one. Omitting the flag or sending `open: false` closes live admission. Any turn recorded through `vv.move` locks the roster for that round. Regular private invitations and solo rooms keep their own admission rules.
+
+```js
+const vv = await window.VeVerse.ready
+// Call from the host's simulation tick, up to four times per second.
+function saveRound(ball, score, acceptingPlayers) {
+  const p = vv.party
+  if (p.host !== p.me || !p.sharedWorld || p.moves.length) return
+  vv.setShared({ball, score, open: acceptingPlayers === true})
+}
+```
+
+The 2,048-byte limit includes the flag. Wait for the host snapshot to confirm a checkpoint. Only opt in when the game can add players safely. Games with a fixed roster can keep that default. To test live entry, open the 0.5.0 preview, select **Shared world** and have your host send an open checkpoint. Choose **Add live player**. Check that the new seat sees the same world and that the previous seats keep playing. The preview simulates a running round and skips the matchmaking queue.
+
+### SDK 0.5.0 helpers
+
+The [0.5.0 source archive](https://play.veverse.com/open-source/veverse-play-0.5.0.zip) includes `sdk/worlds.js` and the `./worlds` package export. The npm SDK and CLI remain at 0.4.0 until released separately. Earlier games receive the new fields through the existing Play bridge.
+
+* `worldURL(gameId)` builds the public link. `lookWorld(gameId)` returns the title, game ID in `world`, flags and the public player count. Discovery cards and details also expose `sharedPlayers`.
+* `createRoom(gameId)` makes a private invite. Pass `{solo:true}` to reserve a one-person room. Creation produces a new room on every call. Only create a room on request.
+* `setWorldCheckpoint(vv, state, {open:true})` sends a complete live checkpoint from the current host. Its default is closed. It returns false outside a shared world, for a non-host or after a turn.
+
+Call the REST helpers from trusted Node.js code. Gameplay code uses the injected bridge. Send JSON `{"op":"look"}` to `POST /api/v1/games/GAME_ID/world` to read activity without credentials. The web lobby handles joining, consent, identity and seat recovery. Never automate a join or put a room token in a public link. For `POST /api/v1/games/GAME_ID/rooms`, send `{}` or `{"solo":true}` and open the returned `invite` in the browser.
+
 ## Write a game
 
 Play injects the bridge before your scripts. Put this into an HTML file to show each player their name.
@@ -85,9 +126,9 @@ Review the build, make sure you can share its code and assets, and read the [Ter
 npx @veverse-play/cli publish game.html "Sky Duel" --public
 ```
 
-The receipt contains two links. Keep the full receipt private.
+Keep the complete receipt private. Share the appropriate link with the intended audience.
 
-* **Reach new players.** Share the `game` link (`/g/GAME_ID`) on your website or social channels. The public game page appears in [Games](https://play.veverse.com/games), keeps its URL across updates and has no scheduled expiration. Visitors can start their own rooms.
+* **Reach new players.** Share the listed game page at `/g/GAME_ID` or link straight to its public shared world at `/w/GAME_ID`.
 * **Race together.** Open the `invite` link (`/r/ROOM_ID`) and send that same link privately to up to three friends. You can also use **Copy invite** inside the room. Wait for everyone to join before the host starts. Opening separate rooms puts friends in different races. After the invite expires, create a fresh room from the game page.
 
 **Optional private test.** For an approved friends-only test, use `--unlisted` in place of `--public`. The game stays out of discovery and expires after seven days. Anyone with its link can inspect the source. When the owner approves a public launch, run `npx @veverse-play/cli make-public GAME_ID` to keep that exact game and URL.

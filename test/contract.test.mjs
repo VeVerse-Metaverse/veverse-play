@@ -155,3 +155,54 @@ test('preview serves the chosen HTML on an allocated loopback port',async()=>{
   assert.equal((await response.json()).game,'Hello')
  }finally{server.close()}
 })
+
+test('shared worlds retain the game ID, release seats and gate live joins on the latest host snapshot',async()=>{
+ const {setWorldCheckpoint}=await import('../sdk/worlds.js')
+ const {vv,send,out}=seat()
+ const p={me:'a',host:'a',world:'a'.repeat(32),sharedWorld:true,solo:false,moves:[],players:[{id:'a'},{id:'old',free:true,state:null}]}
+ send(p)
+ await vv.ready
+ assert.equal(vv.party.sharedWorld,true)
+ assert.equal(vv.party.players[1].free,true)
+ assert.equal(vv.party.world,p.world)
+ assert.equal(setWorldCheckpoint(vv,{lap:8},{open:true}),true)
+ assert.deepEqual(out.shift(),{type:'shared',value:{lap:8,open:true}})
+ assert.equal(setWorldCheckpoint(vv,{lap:9,open:true}),true)
+ assert.equal(out.shift().value.open,false)
+ assert.throws(()=>setWorldCheckpoint(vv,{track:'🌸'.repeat(650)}),RangeError)
+ for(const diff of [{solo:true},{sharedWorld:false},{host:'b'},{moves:[{by:'a',value:1}]}]){
+   send({...p,...diff})
+   assert.equal(setWorldCheckpoint(vv,{},{open:true}),false)
+ }
+ assert.equal(out.length,0)
+ vv.close()
+})
+
+test('trusted helpers read public counts and make only the requested rooms',async t=>{
+ const {worldURL,lookWorld,createRoom}=await import('../sdk/worlds.js')
+ const game='1'.repeat(32),root='https://play.veverse.com'
+ const summary={world:game,title:'Games',count:7,sharedWorld:true,listed:true}
+ const invite=root+'/r/'+'2'.repeat(32)
+ const requests=[]
+ const original=globalThis.fetch
+ t.after(()=>{globalThis.fetch=original})
+ globalThis.fetch=async(url,opts)=>{
+   assert.equal(opts.redirect,'error')
+   assert.equal(opts.credentials,'omit')
+   assert.equal(opts.method,'POST')
+   assert.equal(opts.headers['Content-Type'],'application/json')
+   assert.ok(url.startsWith(root+'/api/v1/games/'+game+'/'))
+   requests.push([url.split('/').pop(),JSON.parse(opts.body)])
+   return Response.json(url.endsWith('/world')?{...summary,extra:'unused'}:{invite,title:'Games'})
+ }
+ assert.equal(worldURL(game),root+'/w/'+game)
+ assert.throws(()=>worldURL(game+'?key=123'),TypeError)
+ await assert.rejects(lookWorld('bad-id'),TypeError)
+ await assert.rejects(createRoom(game,{solo:'yes'}),TypeError)
+ await assert.rejects(createRoom(game,{op:'join'}),TypeError)
+ assert.equal(requests.length,0)
+ assert.deepEqual(await lookWorld(game),summary)
+ assert.equal((await createRoom(game)).invite,invite)
+ assert.equal((await createRoom(game,{solo:true})).invite,invite)
+ assert.deepEqual(requests,[['world',{op:'look'}],['rooms',{}],['rooms',{solo:true}]])
+})

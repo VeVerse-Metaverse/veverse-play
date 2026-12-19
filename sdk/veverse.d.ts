@@ -1,6 +1,8 @@
 export interface Look { readonly id?:string; readonly primaryColor?:string; readonly accentColor?:string; readonly trail?:string }
 export type Json = null | boolean | string | number | Json[] | {[key:string]:Json}
 export interface Player {
+  /** A released seat has no active player state. */
+  readonly free?:boolean
   readonly look?:Look
   readonly id:string
   readonly name:string
@@ -11,6 +13,7 @@ export interface Player {
 export interface Party {
   readonly me:string
   readonly host:string
+  /** On Play this is the game ID, even in a private room. */
   readonly world:string
   readonly visit:string
   readonly players:readonly Player[]
@@ -25,6 +28,10 @@ export interface Connection<T extends Party=Party> {
 export interface PlayParty extends Party {
   readonly version:number
   readonly practice:boolean
+  /** Listed game with public matchmaking. */
+  readonly sharedWorld:boolean
+  /** Dedicated one-player room. */
+  readonly solo:boolean
   readonly shared:Json
   readonly moves:readonly {by:string,value:Json}[]
   readonly players:readonly (Player & {readonly away:boolean})[]

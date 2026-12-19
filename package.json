@@ -1,7 +1,7 @@
 {
   "name": "@veverse-play/sdk",
   "description": "Build, preview and publish multiplayer browser games for VeVerse Play",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "type": "module",
   "license": "MIT",
   "homepage": "https://play.veverse.com/guide",
@@ -50,7 +50,10 @@
     "sdk/visibility.js",
     "sdk/visibility.d.ts",
     "skills/veverse-play/SKILL.md",
-    "test/contract.test.mjs"
+    "test/contract.test.mjs",
+    "openapi.json",
+    "sdk/worlds.js",
+    "sdk/worlds.d.ts"
   ],
   "scripts": {
     "test": "node --test test/contract.test.mjs",
@@ -76,6 +79,10 @@
     "./preview": "./preview.mjs",
     "./examples/orbit.html": "./examples/orbit.html",
     "./examples/relay.html": "./examples/relay.html",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./worlds": {
+      "types": "./sdk/worlds.d.ts",
+      "default": "./sdk/worlds.js"
+    }
   }
 }

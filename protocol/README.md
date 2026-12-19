@@ -22,13 +22,54 @@ Event names and storage keys use letters, digits, underscores, dots or hyphens. 
 
 Treat player values and moves as untrusted. Validate ranges and render names with textContent. The relay does not validate your game rules. Never include secrets, payment details or personal information.
 
+## Shared worlds and private rooms
+
+Players can meet strangers, invite a group, or start alone. Choose the link that matches the audience.
+
+| Link | Who uses it | What happens |
+| --- | --- | --- |
+| `/g/GAME_ID` | Visitors | Read the page, see the gallery and choose how to play. |
+| `/w/GAME_ID` | Public, listed games only | The host finds a shared session. The URL contains the game ID and no seat token. |
+| `/r/ROOM_ID` | Invited friends | Anyone with this private link may try to join that room. Existing invitations keep their expiry. |
+| Dedicated solo | One player | Create a solo room, keep its link private and join in the browser. The game starts on entry and admits no more players. |
+
+Shared matchmaking can place people in different sessions. For a particular group send the same private invite. A standard shared lobby starts when two players join. Emberwake starts with one player and supports joining mid-flight.
+
+### Host a live round
+
+`vv.party.world` remains the game ID. `sharedWorld` identifies public matchmaking and `solo` marks a dedicated solo room. A single occupied seat can be waiting for company. Use `practice` for the current practice state. Watch every `onParty` snapshot for joins, leaves and host changes. Ignore released slots with `player.free === true`, discard their old state and key your entities by player ID. A returning host or new player must rebuild the scene from the latest checkpoint and current roster. Treat all values as untrusted.
+
+To allow live joins in a public world, the current host includes `open: true` in each complete checkpoint. The latest shared object replaces the previous one. Omitting the flag or sending `open: false` closes live admission. Any turn recorded through `vv.move` locks the roster for that round. Regular private invitations and solo rooms keep their own admission rules.
+
+```js
+const vv = await window.VeVerse.ready
+// Call from the host's simulation tick, up to four times per second.
+function saveRound(ball, score, acceptingPlayers) {
+  const p = vv.party
+  if (p.host !== p.me || !p.sharedWorld || p.moves.length) return
+  vv.setShared({ball, score, open: acceptingPlayers === true})
+}
+```
+
+The 2,048-byte limit includes the flag. Wait for the host snapshot to confirm a checkpoint. Only opt in when the game can add players safely. Games with a fixed roster can keep that default. To test live entry, open the 0.5.0 preview, select **Shared world** and have your host send an open checkpoint. Choose **Add live player**. Check that the new seat sees the same world and that the previous seats keep playing. The preview simulates a running round and skips the matchmaking queue.
+
+### SDK 0.5.0 helpers
+
+The [0.5.0 source archive](https://play.veverse.com/open-source/veverse-play-0.5.0.zip) includes `sdk/worlds.js` and the `./worlds` package export. The npm SDK and CLI remain at 0.4.0 until released separately. Earlier games receive the new fields through the existing Play bridge.
+
+* `worldURL(gameId)` builds the public link. `lookWorld(gameId)` returns the title, game ID in `world`, flags and the public player count. Discovery cards and details also expose `sharedPlayers`.
+* `createRoom(gameId)` makes a private invite. Pass `{solo:true}` to reserve a one-person room. Creation produces a new room on every call. Only create a room on request.
+* `setWorldCheckpoint(vv, state, {open:true})` sends a complete live checkpoint from the current host. Its default is closed. It returns false outside a shared world, for a non-host or after a turn.
+
+Call the REST helpers from trusted Node.js code. Gameplay code uses the injected bridge. Send JSON `{"op":"look"}` to `POST /api/v1/games/GAME_ID/world` to read activity without credentials. The web lobby handles joining, consent, identity and seat recovery. Never automate a join or put a room token in a public link. For `POST /api/v1/games/GAME_ID/rooms`, send `{}` or `{"solo":true}` and open the returned `invite` in the browser.
+
 ## Connect compatibility
 
 The optional connect() helper prefers the injected Play API. Outside a frame it returns null. A separate Connect host requires an explicit trusted hostOrigin and uses a distinct handshake with type veverse.connect and version 1. Restrict shared game code to party, onParty, setState, requestPortal and close. Feature-detect Play extensions.
 
 ## Publishing
 
-Read the [REST and bundle specification](../llms.txt) and [CLI implementation](../cli/publish.mjs). The game, owner key and upload token are separate. Only the game and room URLs are shareable.
+Read the [REST and bundle specification](../llms.txt) and [CLI implementation](../cli/publish.mjs). The game, owner key and upload token are separate. Share the game page and public world link for listed games. Keep private room URLs within the intended group.
 
 ## Vees and optional cosmetics
 

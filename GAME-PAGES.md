@@ -1,5 +1,7 @@
 ## Publish a game page
 
+Listed games open a shared world at /w/GAME_ID by default. Anyone can use that public address. Keep the invitation URL /r/ROOM_ID for a private group. Unlisted games use private rooms. Discovery returns `sharedPlayers` on game cards and game details. It counts public players separately from plays and leaderboard activity. See [World links and live joins](README.md#shared-worlds-and-private-rooms).
+
 A public game page gives new players a persistent link to your game, screenshots and trailer. Use Node.js 22.20 or newer. The creator must approve the exact build and visibility, accept the [Terms of Use](https://play.veverse.com/terms) and clear the rights to the game, images, footage and sound.
 
 1. Capture actual gameplay. Use a 16:9 cover, one to five action screenshots and a short trailer. A 1280 × 720 H.264 MP4 with fast start and AAC audio is a good default. JPEG, PNG or WebP images must be at most 2 MiB each. Use one MP4 or WebM at most 24 MiB. Keep the entire multipart request under 36 MiB. Use local files, strip location metadata and remove names, private links, credentials and desktop notifications. Only include music you have permission to use.
