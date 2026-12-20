@@ -12,7 +12,13 @@ p{color:#b6bbca}output{color:#bfff45}
 </style>
 <header><h1>VeVerse Play / Local preview</h1>
 <label>Seats <select><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
-<button>New round</button></header>
+<button id="restart">New round</button>
+<label><input type="checkbox" id="world"> Shared world</label>
+<button id="join" hidden disabled>Add live player</button></header>
 <p>Each panel is a player. Seat 1 hosts. Click a game for keyboard focus. <output></output></p>
+<p id="hint" hidden></p>
+<dialog id="travel"><h2>Portal preview</h2><p id="traveler"></p>
+<p>This offline preview pauses the requesting player through <code>onPortal</code>. No invitations or travel take place.</p>
+<form method="dialog"><button>Return to game</button></form></dialog>
 <main></main>
 <script type="module" src="/seats.js"></script></html>

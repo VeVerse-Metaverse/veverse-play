@@ -12,12 +12,18 @@ const usage = [
  '  template [relay|orbit] [game.html]',
  '  validate FILE_OR_DIRECTORY',
  '  preview [game.html] [--port 4173]',
- '  publish FILE_OR_DIRECTORY "Title" ["Description"] [--unlisted|--public] [--media=page.json]',
+ '  publish FILE_OR_DIRECTORY "Title" ["Description"] [--unlisted|--public] [--media=page.json] [player options]',
+ '  rules GAME_ID --expect-version=N (player options | --reset-rules)',
  '  update GAME_ID FILE_OR_DIRECTORY [--media=page.json]',
  '  media GAME_ID page.json',
  '  make-public GAME_ID',
  '  rollback GAME_ID',
  '  unlist GAME_ID [--confirm-unlist]',
+ '',
+ 'Player options for publish and rules',
+ '  --players=MIN-MAX [--private-players=MIN-MAX] [--allow-solo|--no-solo] [--matchmaking]',
+ '  Use 1 to 64 players. Quick Match requires a fixed public size of at least two.',
+ '  The rules command replaces all player settings. Use --reset-rules to restore defaults.',
  '',
  'Local preview supports self-contained HTML. Publish and validate accept folders and ZIPs too.',
  'New games are public by default. Choose --unlisted to test. Reuse GAME_ID for edits.',
@@ -27,7 +33,7 @@ const usage = [
 ].join('\n')
 
 const [, ,command,...args]=process.argv
-const edits=['update','media','make-public','list','rollback','unlist']
+const edits=['update','media','rules','make-public','list','rollback','unlist']
 
 function option(name,fallback){
  const i=args.findIndex(a=>a===name||a.startsWith(name+'='))

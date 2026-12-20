@@ -20,16 +20,52 @@ function verify(version,revision){
  if(versionPin!==undefined&&version!==versionPin)throw Error('Game version changed. Review the current build.')
  if(revisionPin!==undefined&&revision!==revisionPin)throw Error('Page revision changed. Review the current page.')
 }
-const args=process.argv.slice(2).filter(a=>!/^--expect-(version|revision)=/.test(a)&&a!==acceptFlag&&a!==mediaFlag&&a!=='--confirm-public')
+const publicFlag='--confirm-public'
+const limitsFlags=process.argv.slice(2).filter(a=>/^--(private-)?players=/.test(a)||['--allow-solo','--no-solo','--matchmaking','--reset-rules'].includes(a))
+const args=process.argv.slice(2).filter(a=>!limitsFlags.includes(a)&&!/^--expect-(version|revision)=/.test(a)&&a!==acceptFlag&&a!==mediaFlag&&a!==publicFlag)
 const folder=join(homedir(),'.veverse-play')
 const url='https://play.veverse.com/api/v1/games'
 const usage = 'node cli/publish.mjs FILE_OR_DIRECTORY "My Game" ["Description"] [--unlisted]\nnode cli/publish.mjs update GAME_ID FILE_OR_DIRECTORY\nnode cli/publish.mjs rollback GAME_ID\nnode cli/publish.mjs make-public GAME_ID [--confirm-public --accept-terms=2026-12-17]\nnode cli/publish.mjs unlist GAME_ID\nnode cli/publish.mjs media GAME_ID page.json\nAdd --media=page.json to create or update. New games are public unless --unlisted is supplied.\nPin updates, rollbacks, listing or media with --expect-version=N. Pin media with --expect-revision=N.'
-if(!args.length||args.includes('--help')){ console.log(usage); process.exit(0) }
+const rulesHelp='node cli/publish.mjs rules GAME_ID --expect-version=N (--players=MIN-MAX | --reset-rules)\nOn creation or rules, use --players=MIN-MAX (1–64) with optional --private-players=MIN-MAX, --allow-solo or --no-solo, and --matchmaking.\nQuick Match requires a fixed public size of at least two. Example: --players=2-2 --private-players=2-4 --allow-solo --matchmaking'
+if(!args.length||args.includes('--help')){
+ console.log(usage+'\n'+rulesHelp)
+ process.exit(0)
+}
 if(args.some(a=>a.startsWith('-')&&a!=='--unlisted'))throw Error(usage)
 const listed=!args.includes('--unlisted')
 const [first,second,third]=args.filter(x=>x!=='--unlisted')
 import {makePublic} from '../sdk/visibility.js'
-const publicFlag='--confirm-public'
+import {setGameRules} from '../sdk/worlds.js'
+function parseRules(flags){
+ if(!flags.length)return
+ if(['update','rollback','media','unlist','make-public','list'].includes(first))throw Error('Use player rules only on creation or rules GAME_ID.')
+ if(first==='rules'&&flags.length===1&&flags[0]==='--reset-rules')return {reset:true}
+ const names=flags.map(f=>f.split('=')[0])
+ if(new Set(names).size!==flags.length||names.includes('--reset-rules')||names.includes('--allow-solo')&&names.includes('--no-solo'))
+  throw Error('Use each rules option once. Choose only one solo mode. Reset separately.')
+ function pair(flag){
+  const raw=flags.find(a=>a.startsWith(flag+'='))
+  const m=raw&&/^([1-9]\d?)-([1-9]\d?)$/.exec(raw.slice(flag.length+1))
+  if(!m||+m[1]>+m[2]||+m[2]>64)throw Error('Use '+flag+'=MIN-MAX with 1 <= MIN <= MAX <= 64.')
+  return [+m[1],+m[2]]
+ }
+ const [minPlayers,maxPlayers]=pair('--players'),rules={minPlayers,maxPlayers}
+ if(names.includes('--private-players'))[rules.privateMinPlayers,rules.privateMaxPlayers]=pair('--private-players')
+ if(names.includes('--allow-solo')||names.includes('--no-solo'))rules.allowSolo=names.includes('--allow-solo')
+ if(names.includes('--matchmaking')){
+  if(minPlayers<2||minPlayers!==maxPlayers)throw Error('Use --players=N-N with N >= 2 for Quick Match.')
+  rules.matchmaking=true
+ }
+ return rules
+}
+const rules=parseRules(limitsFlags)
+if(first==='rules'){
+ if(!rules||versionPin===undefined||args.length!==2||revisionPin!==undefined||mediaFlag||!listed||process.argv.includes(publicFlag)||!/^[a-f0-9]{32}$/.test(second))
+  throw Error('Use rules GAME_ID --expect-version=N with --players=MIN-MAX or --reset-rules.')
+ const key=(await readFile(join(folder,second+'.key'),'utf8').catch(()=>{throw Error('Owner key unavailable.')})).trim()
+ console.log(JSON.stringify(await setGameRules(second,key,{version:versionPin,...rules}),null,2))
+ process.exit(0)
+}
 const listingCommand=first==='make-public'||first==='list'
 if(versionPin!==undefined&&!listingCommand&&!['update','rollback','media'].includes(first))throw Error('Version guard unavailable for this command.')
 if(revisionPin!==undefined&&first!=='media'&&!(first==='update'&&mediaFlag))throw Error('Revision guard requires a media update.')
@@ -142,7 +178,7 @@ if(edit){
   headers['Idempotency-Key']=requestKey
  }
  await mkdir(folder,{recursive:true,mode:0o700})
- body={title:second,upload:await build(first),description:third,listed}
+ body={title:second,upload:await build(first),description:third,listed,rules}
 }
 if(first!=='unlist')body.terms='2026-12-17'
 const response=await fetch(path,{...options,body:JSON.stringify(body)})

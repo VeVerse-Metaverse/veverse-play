@@ -1,4 +1,4 @@
-// Use links and read-only population lookups outside the sandbox. Joining a world
+// Use REST helpers outside the sandbox. Joining a world
 // is a browser action. No helper accepts player credentials or claims a seat.
 const host='https://play.veverse.com'
 function check(id){
@@ -8,19 +8,68 @@ function check(id){
 export function worldURL(gameId){
  return host+'/w/'+check(gameId)
 }
-async function post(gameId,endpoint,body){
+async function post(gameId,endpoint,body,ownerKey){
+ const headers={'Content-Type':'application/json'}
+ if(ownerKey!==undefined)headers.Authorization='Bearer '+ownerKey
  const res=await fetch(host+'/api/v1/games/'+check(gameId)+'/'+endpoint,{
   method:'POST',mode:'cors',credentials:'omit',redirect:'error',cache:'no-store',
-  headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)
+  headers,body:JSON.stringify(body),signal:AbortSignal.timeout(15000)
  })
  if(!res.ok)throw Error('VeVerse Play returned HTTP '+res.status+'.')
  return res.json()
 }
+const seats=n=>Number.isInteger(n)&&n>=1&&n<=64
+function limits(data){
+ const {minPlayers,maxPlayers,privateMinPlayers,privateMaxPlayers}=data
+ if(!seats(minPlayers)||!seats(maxPlayers)||minPlayers>maxPlayers)
+  throw new RangeError('Expected integers 1 <= minPlayers <= maxPlayers <= 64.')
+ const result={minPlayers,maxPlayers}
+ if(Object.hasOwn(data,'privateMinPlayers')||Object.hasOwn(data,'privateMaxPlayers')){
+  if(!seats(privateMinPlayers)||!seats(privateMaxPlayers)||privateMinPlayers>privateMaxPlayers)
+   throw new RangeError('Expected integers 1 <= privateMinPlayers <= privateMaxPlayers <= 64.')
+  Object.assign(result,{privateMinPlayers,privateMaxPlayers})
+ }
+ for(const key of ['allowSolo','matchmaking']){
+  if(!Object.hasOwn(data,key))continue
+  if(typeof data[key]!=='boolean')throw new TypeError('Expected a boolean '+key+'.')
+  result[key]=data[key]
+ }
+ if(result.matchmaking&&(minPlayers<2||minPlayers!==maxPlayers))
+  throw new RangeError('Quick Match requires a fixed public size of at least two.')
+ return result
+}
+function fields(data){
+ const {worldCapacity,customRules}=data
+ if(!seats(worldCapacity)||typeof customRules!=='boolean')throw Error('Invalid game rules response.')
+ return {...limits(data),worldCapacity,customRules}
+}
 export async function lookWorld(gameId){
- const {world,title,listed,sharedWorld,count}=await post(gameId,'world',{op:'look'})
- if(world!==gameId||listed!==true||sharedWorld!==true||typeof title!=='string'||!Number.isSafeInteger(count)||count<0)
+ const data=await post(gameId,'world',{op:'look'})
+ const {world,title,listed,sharedWorld,count,capacity,waitingPlayers}=data
+ if(world!==gameId||listed!==true||sharedWorld!==true||typeof title!=='string'||!Number.isSafeInteger(count)||count<0||!seats(capacity)||
+    waitingPlayers!==undefined&&(!Number.isSafeInteger(waitingPlayers)||waitingPlayers<0))
   throw Error('Invalid public world response.')
- return {world,title,listed,sharedWorld,count}
+ const summary={world,title,listed,sharedWorld,count,capacity,...fields(data)}
+ if(waitingPlayers!==undefined)summary.waitingPlayers=waitingPlayers
+ return summary
+}
+// Trusted publisher only. The key never appears in a URL or game payload.
+export async function setGameRules(gameId,ownerKey,change){
+ check(gameId)
+ if(typeof ownerKey!=='string'||!/^[a-f0-9]{64}$/.test(ownerKey))throw new TypeError('Invalid owner key.')
+ if(!change||typeof change!=='object'||Array.isArray(change)||!Number.isSafeInteger(change.version)||change.version<1)
+  throw new TypeError('Pin a positive game version.')
+ const {version}=change,reset=change.reset===true
+ const required=reset?['version','reset']:['version','minPlayers','maxPlayers']
+ const allowed=reset?required:[...required,'privateMinPlayers','privateMaxPlayers','allowSolo','matchmaking']
+ if(Object.keys(change).some(k=>!allowed.includes(k))||required.some(k=>!Object.hasOwn(change,k)))
+  throw new TypeError('Supply both player limits or reset:true.')
+ const body=reset?{version,reset:true}:{version,...limits(change)}
+ const result=await post(gameId,'rules',body,ownerKey)
+ if(result?.version!==version||result.customRules!==!reset||
+    !reset&&Object.keys(body).some(k=>result[k]!==body[k]))
+  throw Error('Could not confirm game rules. Check the current game record.')
+ return {version,...fields(result)}
 }
 export async function createRoom(gameId,options={}){
  if(!options||typeof options!=='object'||Array.isArray(options)||Object.keys(options).some(k=>k!=='solo')||

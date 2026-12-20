@@ -5,6 +5,12 @@ const status=document.querySelector('output')
 const world=document.querySelector('#world')
 const join=document.querySelector('#join')
 const hint=document.querySelector('#hint')
+const travel=document.querySelector('#travel')
+let requester
+travel.onclose=()=>{
+  requester?.postMessage({type:'portal',open:false})
+  requester=null
+}
 const colors=['#67ecda','#ffa36c','#c49bff','#ff79ad']
 const pilot=i=>({id:'p'+i,name:'Pilot '+(i+1),color:colors[i],state:null,online:true,away:false,free:false})
 const canJoin=()=>party.sharedWorld&&party.players.length<4&&party.shared?.open===true&&!party.moves.length
@@ -28,7 +34,8 @@ function restart(){
   const players=colors.slice(0,+select.value).map((_,i)=>pilot(i))
   const solo=players.length===1&&!world.checked
   party={world:'preview',version:1,visit:crypto.randomUUID().replaceAll('-',''),players,
-    host:players[0].id,practice:solo,solo,sharedWorld:world.checked,shared:null,moves:[],phase:'playing'}
+    host:players[0].id,practice:solo,solo,sharedWorld:world.checked,shared:null,moves:[],phase:'playing',
+    capacity:solo?1:4,minPlayers:solo?1:2,customRules:false,allowSolo:true,matchmaking:false,companions:[]}
   seats=players.map(frame)
   main.replaceChildren(...seats)
   broadcast()
@@ -69,6 +76,7 @@ window.addEventListener('message',e=>{
   const i=seats.findIndex(f=>f.contentWindow===e.source)
   if(i<0||ports[i])return
   const port=ports[i]=e.ports[0],player=party.players[i]
+  let watch=false
   port.onmessage=({data:d})=>{
     if(ports[i]!==port||!d)return
     try{
@@ -79,7 +87,16 @@ window.addEventListener('message',e=>{
         return
       }
       if(d.type==='save')return save(d,port)
-      if(d.type==='portal'&&i===0){status.textContent='Press New round to restart.';return}
+      if(d.type==='portalWatch'){watch=true;return}
+      if(d.type==='portal'){
+        if(!party.sharedWorld||travel.open||d.gameId!==undefined&&
+          (typeof d.gameId!=='string'||!/^[a-f0-9]{32}$/.test(d.gameId)))return
+        requester=watch?port:null
+        document.querySelector('#traveler').textContent=player.name+' opened the picker'+(d.gameId?' for '+d.gameId:'')+'.'
+        travel.showModal()
+        if(watch)port.postMessage({type:'portal',open:true})
+        return
+      }
       const value=JSON.parse(JSON.stringify(d.value))
       const size=bytes(value)
       if(d.type==='state'&&size<=512)player.state=value

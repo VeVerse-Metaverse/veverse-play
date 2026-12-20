@@ -15,6 +15,7 @@ const terms='--accept-terms=2026-12-17'
 const mock=String.raw`
 import assert from 'node:assert/strict'
 const root='https://play.veverse.com/api/v1',id='a'.repeat(32),key='b'.repeat(64)
+const quickMatch={minPlayers:2,maxPlayers:2,privateMinPlayers:2,privateMaxPlayers:4,allowSolo:true,matchmaking:true}
 globalThis.fetch=async(url,opt={})=>{
  if(url===root+'/games/'+id&&!opt.method)return Response.json({version:2,revision:3,listed:false,title:'QA'})
  if(process.env.MODE==='stale')throw Error('Stale review reached upload')
@@ -25,9 +26,20 @@ globalThis.fetch=async(url,opt={})=>{
  if(url===root+'/games'){
   assert.equal(opt.headers['Idempotency-Key'],'c'.repeat(32))
   assert.equal(data.listed,false)
-  return Response.json({ownerKey:key,game:'https://play.veverse.com/g/'+id,version:1,listed:false})
+  const defaults=process.env.MODE==='defaults'
+  assert.deepEqual(data.rules,defaults?undefined:quickMatch)
+  return Response.json({ownerKey:key,game:'https://play.veverse.com/g/'+(defaults?'d'.repeat(32):id),version:1,listed:false})
  }
  assert.equal(opt.headers.Authorization,'Bearer '+key)
+ if(url===root+'/games/'+id+'/rules'){
+  if(data.version!==2)return new Response(null,{status:409})
+  if(data.reset){
+   assert.deepEqual(data,{version:2,reset:true})
+   return Response.json({version:2,minPlayers:2,maxPlayers:4,worldCapacity:4,customRules:false})
+  }
+  assert.deepEqual(data,{version:2,...quickMatch,allowSolo:false})
+  return Response.json({...data,worldCapacity:2,customRules:true})
+ }
  assert.equal(data.version,2)
  if(url===root+'/games/'+id+'/list')return Response.json({listed:true,version:2,changed:true})
  if(url===root+'/games/'+id+'/update')return Response.json({version:3})
@@ -55,10 +67,15 @@ test('fresh offline install, local tools, guarded writes and mocked publication'
   })
   writeFileSync(join(cwd,'package.json'),'{"private":true}')
   npm('install','--no-save',...tarballs)
-  assert.match(npm('exec','--','veverse-play','--help'),/Build with AI/)
+  const help=npm('exec','--','veverse-play','--help')
+  assert.match(help,/Build with AI/)
+  assert.match(help,/rules GAME_ID --expect-version=N/)
+  assert.match(help,/--private-players=MIN-MAX/)
   writeFileSync(join(cwd,'mock.mjs'),mock)
   const cmd=(args,...rest)=>run(['--import','./mock.mjs',join(cwd,'node_modules',name,'cli.mjs'),...args],...rest)
-  assert.match(cmd(['--version']),/^0\.4\.0/)
+  const version=cmd(['--version']).trim()
+  assert.equal(version,'0.7.0')
+  assert.equal(JSON.parse(readFileSync(join(cwd,'node_modules',name,'package.json'))).dependencies['@veverse-play/sdk'],version)
   cmd(['init','game.html','--template','orbit'])
   assert.match(cmd(['init','game.html'],false),/already exists/)
   cmd(['template','relay','other.html'])
@@ -73,8 +90,24 @@ test('fresh offline install, local tools, guarded writes and mocked publication'
   assert.match(cmd(['publish','game.html','Title','--unlisted'],false),/explicit agreement/)
   assert.match(cmd(['publish','game.html','Title',terms],false),/--public/)
   assert.match(cmd(['publish','game.html','Title','--public','--unlisted',terms],false),/Choose/)
-  assert.equal(JSON.parse(cmd(['publish','game.html','Title','--unlisted',terms])).listed,false)
+  assert.equal(JSON.parse(cmd(['publish','game.html','Title','--unlisted',terms],true,'defaults')).listed,false)
+  const players=['--players=2-2','--private-players=2-4','--matchmaking']
+  assert.match(cmd(['publish','game.html','Title','--unlisted',terms,'--players=2-4','--matchmaking'],false),/Quick Match/)
+  assert.equal(JSON.parse(cmd(['publish','game.html','Title','--unlisted',terms,...players,'--allow-solo'])).listed,false)
   assert.ok(readFileSync(join(cwd,'.veverse-play',id+'.key'),'utf8')===key)
+  const rules=['rules',id,'--expect-version=2']
+  assert.match(cmd(['publish',...rules,'--reset-rules'],false),/Use publish FILE/)
+  assert.match(cmd(['rules',id,'--players=2-4'],false),/--expect-version/)
+  assert.match(cmd([...rules,'--players=2-65'],false),/<= 64/)
+  assert.match(cmd([...rules,...players,'--reset-rules'],false),/Reset separately/)
+  assert.match(cmd([...rules,...players,'--allow-solo','--no-solo'],false),/solo mode/)
+  assert.match(cmd(['update',id,'game.html',terms,...players],false),/only on creation or rules/)
+  assert.match(cmd(['rules',id,'--expect-version=1','--reset-rules'],false),/HTTP 409/)
+  const changed=JSON.parse(cmd([...rules,...players,'--no-solo']))
+  assert.equal(changed.customRules,true)
+  assert.equal(changed.allowSolo,false)
+  assert.equal(changed.matchmaking,true)
+  assert.equal(JSON.parse(cmd([...rules,'--reset-rules'])).customRules,false)
   assert.match(cmd(['update',id,'game.html','--expect-version=1',terms],false,'stale'),/version changed/)
   assert.equal(JSON.parse(cmd(['update',id,'game.html','--expect-version=2',terms])).version,3)
   writeFileSync(join(cwd,'page.json'),'{"about":"Test"}')

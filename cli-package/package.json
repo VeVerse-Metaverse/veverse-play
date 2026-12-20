@@ -1,7 +1,7 @@
 {
   "name": "@veverse-play/cli",
   "description": "Create, validate, preview and publish multiplayer HTML games from your terminal",
-  "version": "0.4.0",
+  "version": "0.7.0",
   "type": "module",
   "license": "MIT",
   "homepage": "https://play.veverse.com/guide",
@@ -36,7 +36,7 @@
     "veverse-play": "./cli.mjs"
   },
   "dependencies": {
-    "@veverse-play/sdk": "0.4.0"
+    "@veverse-play/sdk": "0.7.0"
   },
   "scripts": {
     "test": "node --test test.mjs"

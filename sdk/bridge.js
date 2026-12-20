@@ -3,7 +3,7 @@
  const {port1,port2}=new MessageChannel()
  let last=null,look=Object.freeze({})
  const observers=new Set()
- const subs=new Set(),events=new Set(),requests=new Map()
+ const subs=new Set(),events=new Set(),requests=new Map(),portals=new Set()
  let seq=0
  function save(op,key,value){
   return new Promise((resolve,reject)=>{
@@ -20,6 +20,7 @@
     return
    }
    if(data.type==='event'){for(const fn of events)fn(data);return}
+   if(data.type==='portal'){for(const fn of portals)fn(data.open===true);return}
    const item=data.players?.find(p=>p.id===data.me)?.look||{}
    const changed=item.id!==look.id
    if(changed)look=Object.freeze({...item})
@@ -42,8 +43,12 @@
    store:Object.freeze({open(item){port1.postMessage({type:'store',item})}}),
    storage:Object.freeze({get:key=>save('get',key),set:(key,value)=>save('set',key,value),remove:key=>save('remove',key)}),
    move(value){port1.postMessage({type:'move',index:last.moves.length,value})},
-   requestPortal(){if(!last||last.host!==last.me)return false;port1.postMessage({type:'portal'});return true},
-   close(){events.clear();subs.clear();observers.clear();port1.close()}
+   requestPortal(gameId){
+    if(!last?.sharedWorld||gameId!==undefined&&(typeof gameId!=='string'||!/^[a-f0-9]{32}$/.test(gameId)))return false
+    port1.postMessage({type:'portal',gameId});return true
+   },
+   onPortal(fn){portals.add(fn);port1.postMessage({type:'portalWatch'});return ()=>portals.delete(fn)},
+   close(){portals.clear();events.clear();subs.clear();observers.clear();port1.close()}
  })
  parent.postMessage('veverse.play.v1','*',[port2])
 })()

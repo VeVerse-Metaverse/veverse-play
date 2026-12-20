@@ -32,12 +32,26 @@ export interface PlayParty extends Party {
   readonly sharedWorld:boolean
   /** Dedicated one-player room. */
   readonly solo:boolean
+  /** Occupancy threshold and seat limit in this session. */
+  readonly minPlayers:number
+  readonly capacity:number
+  readonly customRules:boolean
+  /** Solo and practice policy for this visit. Older hosts may omit it. */
+  readonly allowSolo?:boolean
+  /** True only in a public Quick Match session. */
+  readonly matchmaking?:boolean
+  /** Other seat IDs in this player's current group. */
+  readonly companions:readonly string[]
   readonly shared:Json
   readonly moves:readonly {by:string,value:Json}[]
   readonly players:readonly (Player & {readonly away:boolean})[]
 }
 export interface PlayConnection extends Connection<PlayParty> {
   readonly ready:Promise<PlayConnection>
+  /** Requests the public travel picker. True confirms delivery to the host UI only. */
+  requestPortal(gameId?:string):boolean
+  /** Pause local controls while open. Returns an unsubscribe function. */
+  onPortal(fn:(open:boolean)=>void):()=>void
   move(value:Json):void
   setShared(value:Json):boolean
   emit(name:string,value?:Json):void

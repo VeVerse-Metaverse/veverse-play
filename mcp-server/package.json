@@ -1,6 +1,6 @@
 {
   "name": "@veverse-play/mcp-server",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "Build, preview, validate and publish multiplayer browser games with the local VeVerse Play MCP server.",
   "license": "MIT",

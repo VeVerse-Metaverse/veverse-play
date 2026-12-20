@@ -15,6 +15,8 @@ npx skills add VeVerse-Metaverse/veverse-play --skill veverse-play
 npx -y @veverse-play/mcp-server --project /absolute/path/to/clean-game
 ```
 
+MCP 0.2.0 can check public attendance with `look_world` and include player rules in a publishing request. The local `set_game_rules` tool asks for approval before changing a game you own.
+
 The local MCP command starts a stdio server. Configure it in your MCP client with a dedicated game directory. Owner keys stay outside the game, code repository and prompt. See [local MCP](https://github.com/VeVerse-Metaverse/veverse-play/tree/main/mcp-server) for the configuration and approval flow.
 
 ## Deploy from GitHub
@@ -65,11 +67,53 @@ Players can meet strangers, invite a group, or start alone. Choose the link that
 | Link | Who uses it | What happens |
 | --- | --- | --- |
 | `/g/GAME_ID` | Visitors | Read the page, see the gallery and choose how to play. |
-| `/w/GAME_ID` | Public, listed games only | The host finds a shared session. The URL contains the game ID and no seat token. |
+| `/w/GAME_ID` | Public, listed games only | Play finds a shared session. The URL contains the game ID and no seat token. |
 | `/r/ROOM_ID` | Invited friends | Anyone with this private link may try to join that room. Existing invitations keep their expiry. |
-| Dedicated solo | One player | Create a solo room, keep its link private and join in the browser. The game starts on entry and admits no more players. |
+| Dedicated solo | One player | When allowed, create a solo room, keep its link private and join in the browser. The game starts on entry and admits no more players. |
 
-Shared matchmaking can place people in different sessions. For a particular group send the same private invite. A standard shared lobby starts when two players join. Emberwake starts with one player and supports joining mid-flight.
+Shared matchmaking can place people in different sessions. For a particular group send the same private invite. A standard shared lobby starts with two players and seats four. Emberwake starts with one rider and seats up to 64 in public. Private rooms default to four seats. Solo and private practice are available by default.
+
+### Choose player limits
+
+Set `minPlayers` and `maxPlayers` to the public start threshold and capacity. Use whole numbers from 1 to 64 with minimum ≤ maximum. For new games include `"rules":{"minPlayers":2,"maxPlayers":8}` in `POST /api/v1/games`. Add any of these options inside `rules`.
+
+* Supply `privateMinPlayers` and `privateMaxPlayers` together for a different private range. Otherwise private rooms use the custom public range.
+* `allowSolo` permits dedicated solo and starting practice alone. With custom limits it defaults to `minPlayers === 1`.
+* `matchmaking` defaults to false. Set it to true for **Quick Match** with an exact public size of at least two. Players enter at the usual `/w/GAME_ID` link.
+
+For an existing game, read the current version from `GET /api/v1/games/GAME_ID`. Send all desired rules directly to `POST /api/v1/games/GAME_ID/rules` with that version, JSON content type and the owner key as a bearer credential. This Strike 99 example pairs two public players, seats two to four privately and allows solo.
+
+```json
+{"version":7,"minPlayers":2,"maxPlayers":2,"privateMinPlayers":2,"privateMaxPlayers":4,"allowSolo":true,"matchmaking":true}
+```
+
+Send `{"version":7,"reset":true}` to restore defaults. Review the version on HTTP 409. Changes preserve the build and game link. Occupied sessions keep their rules. Use `vv.party.minPlayers`, `vv.party.capacity` and `vv.party.customRules` for the current session. Newer hosts also send `vv.party.allowSolo` and `vv.party.matchmaking`. Only public Quick Match sessions set the latter to true. Ignore released seats when counting players.
+
+With the owner's approval, choose one command in the SDK 0.7.0 archive. The publisher reads the saved key locally.
+
+```sh
+node cli/publish.mjs rules GAME_ID --expect-version=7 --players=2-2 --private-players=2-4 --allow-solo --matchmaking
+node cli/publish.mjs rules GAME_ID --expect-version=7 --reset-rules
+```
+
+The same player flags work at creation. Use `--no-solo` to disable solo explicitly. Never put the owner key into a game, URL or chat.
+
+### Travel between public worlds
+
+Any player in a shared world can ask the surrounding Play page to open a destination and invitee picker. The page also provides a Portal control for older games. Only subscribers receive menu notifications. A successful request opens a choice. It does not confirm a transfer. The player chooses whom to invite, and each invitation is opt-in for 45 seconds. `vv.party.companions` contains the other members' current seat IDs, excluding the local player. Resolve them against the latest roster.
+
+```js
+const vv = await window.VeVerse.ready
+let paused = false
+const stop = vv.onPortal(open => { paused = open })
+portalButton.onclick = () => {
+  if (vv.party.sharedWorld) vv.requestPortal()
+}
+// While paused, suspend local movement and continue receiving snapshots.
+// Call stop() when removing the portal.
+```
+
+Pass an optional 32-character lowercase hexadecimal game ID to `vv.requestPortal(gameId)` to suggest a destination. The call returns false outside public worlds or for malformed IDs. Test in the archive preview with **Shared world** enabled. Trigger the portal from either seat and close the preview dialog to resume. The preview never sends invitations.
 
 ### Host a live round
 
@@ -87,13 +131,15 @@ function saveRound(ball, score, acceptingPlayers) {
 }
 ```
 
-The 2,048-byte limit includes the flag. Wait for the host snapshot to confirm a checkpoint. Only opt in when the game can add players safely. Games with a fixed roster can keep that default. To test live entry, open the 0.5.0 preview, select **Shared world** and have your host send an open checkpoint. Choose **Add live player**. Check that the new seat sees the same world and that the previous seats keep playing. The preview simulates a running round and skips the matchmaking queue.
+The 2,048-byte limit includes the flag. Wait for the host snapshot to confirm a checkpoint. Only opt in when the game can add players safely. Games with a fixed roster can keep that default. To test live entry, open the 0.7.0 preview, select **Shared world** and have your host send an open checkpoint. Choose **Add live player**. Check that the new seat sees the same world and that the previous seats keep playing. The preview simulates a running round and skips the matchmaking queue.
 
-### SDK 0.5.0 helpers
+### SDK 0.7.0 helpers
 
-The [0.5.0 source archive](https://play.veverse.com/open-source/veverse-play-0.5.0.zip) includes `sdk/worlds.js` and the `./worlds` package export. The npm SDK and CLI remain at 0.4.0 until released separately. Earlier games receive the new fields through the existing Play bridge.
+The [0.7.0 source archive](https://play.veverse.com/open-source/veverse-play-0.7.0.zip) includes `sdk/worlds.js` and the `./worlds` package export. Use version 0.7.0 or later of @veverse-play/sdk and @veverse-play/cli for Quick Match and waiting counts. Games continue using the existing Play bridge.
 
-* `worldURL(gameId)` builds the public link. `lookWorld(gameId)` returns the title, game ID in `world`, flags and the public player count. Discovery cards and details also expose `sharedPlayers`.
+* `worldURL(gameId)` builds the public link. `lookWorld(gameId)` returns the title, game ID in `world`, flags, total public `count` and per-session `capacity`. Discovery calls this total `sharedPlayers`. The lookup, game metadata and discovery include the player limits, `allowSolo`, `matchmaking`, `worldCapacity` and `customRules`. Older responses can omit the new fields.
+* Lookups and listed discovery cards and details expose `waitingPlayers`, a subset of public attendance. It counts visible, connected players in eligible lobbies below the minimum. In Quick Match only, an open, joinable checkpoint below the minimum keeps players searching during play or practice. Hidden or closing connections and reserved seats awaiting arrival are excluded.
+* `setGameRules(gameId, ownerKey, change)` takes the versioned rules or reset object above. It returns the current version and effective rules.
 * `createRoom(gameId)` makes a private invite. Pass `{solo:true}` to reserve a one-person room. Creation produces a new room on every call. Only create a room on request.
 * `setWorldCheckpoint(vv, state, {open:true})` sends a complete live checkpoint from the current host. Its default is closed. It returns false outside a shared world, for a non-host or after a turn.
 

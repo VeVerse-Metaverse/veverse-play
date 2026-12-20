@@ -22,11 +22,17 @@ export class Approvals {
     const note={
       publish_game:args.visibility==='public'?'Create a new public listing. Anyone can inspect its code and media.':'Create an unlisted game for up to seven days. Anyone with the link can read its code.',
       update_game:'Replace the current game build on the existing link. Public games expose the code.',
+      set_game_rules:args.rules?.reset?'Restore the default rules for new sessions. Occupied sessions keep their rules.':'Replace all player rules for new sessions. Occupied sessions keep their rules.',
       make_public:'List this game publicly. Everyone can inspect its source and media. The game stops expiring.',
       upload_game_media:'Edit the existing gallery. Submitted media or credits will be visible to visitors.',
-      create_room:'Create a private room link. Anyone who receives the link may join.'
+      create_room:args.solo?'Create a one-person room. Keep the link private. The game starts on entry.':'Create a private room link. Anyone who receives the link may join.'
     }[action]
     const summary=[note,JSON.stringify(args)]
+    if(args.rules && !args.rules.reset){
+      const r=args.rules
+      summary.push('Public players '+r.minPlayers+'–'+r.maxPlayers+', private players '+(r.privateMinPlayers??r.minPlayers)+'–'+(r.privateMaxPlayers??r.maxPlayers)+
+        ', solo '+((r.allowSolo??r.minPlayers===1)?'enabled':'disabled')+', Quick Match '+(r.matchmaking?'enabled':'disabled')+'.')
+    }
     if(snapshot){
       summary.push('Files from your configured project ('+snapshot.size+' bytes): '+snapshot.files.join(', '),'Build digest: '+snapshot.digest)
       if(snapshot.page)summary.push('Page: '+JSON.stringify(snapshot.page))

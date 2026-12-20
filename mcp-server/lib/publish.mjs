@@ -6,6 +6,7 @@ import {homedir} from 'node:os'
 import {join} from 'node:path'
 import {lstat,mkdir,readFile,writeFile,rename} from 'node:fs/promises'
 import {SafeError,check,hash,withSnapshot} from './files.mjs'
+import {ruleFlags,rulesReceipt} from './rules.mjs'
 
 export const origin='https://play.veverse.com'
 export const gameURL=id=>origin+'/g/'+id
@@ -13,9 +14,9 @@ const cli=fileURLToPath(new URL('../vendor/cli/publish.mjs',import.meta.url))
 const keyHome=join(homedir(),'.veverse-play')
 const gameId=/^[a-f0-9]{32}$/
 const roomURL=/^https:\/\/play\.veverse\.com\/r\/[a-f0-9]{32}$/
-export async function api(path,post=false){
+export async function api(path,post=false,body={}){
   const r=await fetch(origin+'/api/v1/'+path,{redirect:'error',signal:AbortSignal.timeout(20000),
-    ...(post?{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}:{})})
+    ...(post?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})})
   check(r.ok,'VeVerse Play returned HTTP '+r.status+'. Review the game ID and visibility. Do not retry writes automatically.')
   return r.json()
 }
@@ -75,7 +76,9 @@ export function publisher({home=keyHome,execute=runCLI,network=api}={}){
       try{await writeFile(file,JSON.stringify(claim),{flag:'wx',mode:0o600})}
       catch(e){if(e.code==='EEXIST')return prior(a.title);throw e}
       try{
-        const out=receipt(await execute([path,a.title,a.description,...(a.visibility==='public'?[]:['--unlisted'])],randomBytes(32).toString('hex')))
+        const args=[path,a.title,a.description,...ruleFlags(a.rules)]
+        if(a.visibility!=='public')args.push('--unlisted')
+        const out=receipt(await execute(args,randomBytes(32).toString('hex')))
         await writeFile(file+'.done',JSON.stringify({...claim,id:out.gameId}),{flag:'wx',mode:0o600})
         await rename(file+'.done',file)
         return out
@@ -90,12 +93,19 @@ export function publisher({home=keyHome,execute=runCLI,network=api}={}){
     if(action==='create_room'){
       const pending=await authorize()
       if(pending)return pending
-      return receipt(await network('games/'+id+'/rooms',true),id)
+      return receipt(await network('games/'+id+'/rooms',true,a.solo?{solo:true}:{}),id)
     }
     const key=await optionalStat(join(home,id+'.key'))
     check(key?.isFile() && key.nlink===1 && key.size<=70,'No matching local CLI owner key. Use the original publishing browser or CLI account. Never send credentials in chat.')
     const pending=await authorize()
     if(pending)return pending
+    if(action==='set_game_rules'){
+      try{
+        const result=rulesReceipt.parse(await execute(['rules',id,'--expect-version='+a.version,...ruleFlags(a.rules)]))
+        check(result.version===a.version && result.customRules===!a.rules.reset,'Unexpected rules result.')
+        return {gameId:id,game:gameURL(id),...result}
+      }catch{throw new SafeError('Could not confirm the rules. Read get_game_stats and review the version and effective rules before retrying.')}
+    }
     return withSnapshot(snapshot,async path=>{
       const args=action==='make_public'?['make-public',id,'--confirm-public']:
         action==='update_game'?['update',id,path]:['media',id,path,'--expect-revision='+a.revision]
